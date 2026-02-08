@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Emam 2812</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore-compat.js"></script>
+
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Outfit:wght@300;400;600&family=Noto+Nastaliq+Urdu&family=Tiro+Devanagari+Hindi&display=swap" rel="stylesheet">
+
+    <style>
+        :root { 
+            --gold: #d4af37; 
+            --gold-light: #f3e5ab;
+            --gold-dark: #aa8c2c;
+            --black-rich: #050505; 
+            --glass: rgba(10, 10, 10, 0.95); 
+            --border-glass: rgba(212, 175, 55, 0.2);
+            --gradient-gold: linear-gradient(135deg, #d4af37 0%, #aa8c2c 100%);
+        }
+        
+        * { box-sizing: border-box; }
+        body { background-color: var(--black-rich); color: #e4e4e7; font-family: 'Outfit', sans-serif; overflow-x: hidden; margin: 0; padding: 0; background-image: radial-gradient(circle at 50% 0%, #1a1a1a 0%, #050505 100%); }
+        .font-arabic { font-family: 'Amiri', serif; line-height: 2.8; }
+        .font-urdu { font-family: 'Noto Nastaliq Urdu', serif; line-height: 2.5; }
+        .font-hindi { font-family: 'Tiro Devanagari Hindi', serif; line-height: 1.8; }
+        
+        /* Intro Screen Style */
+        #intro-screen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: black; z-index: 100; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; background-image: url('https://www.transparenttextures.com/patterns/arabesque.png'); }
+        .intro-text { font-size: 3rem; font-weight: 800; color: transparent; background: var(--gradient-gold); -webkit-background-clip: text; margin-bottom: 20px; text-transform: uppercase; letter-spacing: 2px; }
+        
+        /* Chating container */
+        .chat-container { height: calc(100% - 150px); overflow-y: auto; padding-right: 10px; }
+        .chat-bubble { max-width: 90%; padding: 14px 18px; border-radius: 16px; font-size: 0.95rem; line-height: 1.6; margin-bottom: 12px; position: relative; box-shadow: 0 4px 15px rgba(0,0,0,0.3); }
+        .user-msg { background: var(--gradient-gold); color: black; align-self: flex-end; margin-left: auto; font-weight: 600; border-bottom-right-radius: 4px; }
+        .ai-msg { background: #151515; border: 1px solid #333; color: #e4e4e7; align-self: flex-start; margin-right: auto; border-bottom-left-radius: 4px; }
+        
+        .glass-panel { background: var(--glass); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid var(--border-glass); box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37); }
+        
+        .ayah-card { transition: all 0.4s ease; border: 1px solid rgba(255,255,255,0.05); word-wrap: break-word; width: 100%; margin-bottom: 24px; background: rgba(20,20,20,0.6); }
+        .ayah-card:hover { border-color: rgba(212, 175, 55, 0.4); transform: translateY(-2px); }
+        .ayah-card.active-ayah { background: rgba(212, 175, 55, 0.08); border-color: var(--gold); box-shadow: 0 0 20px rgba(212, 175, 55, 0.1); }
+
+        .edit-badge { font-size: 10px; position: absolute; top: 4px; right: 8px; opacity: 0.6; cursor: pointer; color: #fff; background: rgba(0,0,0,0.3); padding: 2px 5px; border-radius: 4px; }
+        .key-indicator { font-size: 9px; padding: 2px 6px; border-radius: 4px; background: rgba(212, 175, 55, 0.1); border: 1px solid var(--gold-dark); color: var(--gold); }
+        
+        .translation-label { font-size: 10px; font-weight: bold; color: var(--gold); margin-bottom: 6px; letter-spacing: 1.5px; text-transform: uppercase; }
+        
+        .premium-btn { background: var(--gradient-gold); color: black; font-weight: 700; transition: all 0.3s; box-shadow: 0 4px 15px rgba(212, 175, 55, 0.2); }
+        .premium-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(212, 175, 55, 0.3); }
+
+        /* Custom Select for Reciter */
+        .reciter-select { background: rgba(0,0,0,0.6); border: 1px solid var(--gold-dark); color: var(--gold); font-size: 12px; padding: 4px 8px; border-radius: 20px; outline: none; max-width: 150px; }
+
+        ::-webkit-scrollbar { width: 5px; }
+        ::-webkit-scrollbar-thumb { background: var(--gold-dark); border-radius: 10px; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // --- 1,000 KEYS ARRAY ---
+        const API_KEYS = [
+            "AIzaSyDt-AcQ085DehKseRmv5DmPK1O4t_OkCI4",
+            "AIzaSyC_JvbyTzgTXHHXK2CGqUgFUMqrzfS8pFg",
+            "AIzaSyDLGtRcO_HRvkzZlcOLPda0zn0CxJMEgic",
+            "AIzaSyDHRWfuLo9fpVu-o6ZuDx_g000tDbtPf5o",
+            "AIzaSyAQxe4ZI-tt6y0yESKDCQ_381wX2vn4k10",
+            "AIzaSyDXiEseUKcN7zD0I_KgyQ5w5URQDSbLxNo",
+            "AIzaSyC6prET0jRlql6J2ZZSN_FpOSCmjVbuuRg",
+            "AIzaSyDhAvUGlUazNBw_Qlmkco_kxLXSfYhZXR0",
+            "AIzaSyCNVeJ5YOtqCiy_jhkHYoTb9uLfrbDMimk",
+            "AIzaSyDO3zHH0fY3zokshy1Vux-VMBTjTBa_ABU"
+        ];
+
+        // --- RECITER LIST (Arabic Only) ---
+        const RECITERS = [
+            { id: 'sds', name: 'Al-Sudais (Imam-e-Kaaba)', url: 'https://server11.mp3quran.net/sds/' },
+            { id: 'shur', name: 'Saud Al-Shuraim', url: 'https://server7.mp3quran.net/shur/' },
+            { id: 'yasser', name: 'Yasser Al-Dosari', url: 'https://server11.mp3quran.net/yasser/' },
+            { id: 'maher', name: 'Maher Al-Muaiqly', url: 'https://server12.mp3quran.net/maher/' },
+            { id: 'afs', name: 'Mishary Al-Afasy', url: 'https://server8.mp3quran.net/afs/' },
+            { id: 'basit', name: 'Abdul Basit (Murattal)', url: 'https://server7.mp3quran.net/basit/' },
+            { id: 'qtm', name: 'Nasser Al-Qatami', url: 'https://server6.mp3quran.net/qtm/' },
+            { id: 'minsh', name: 'Al-Minshawi', url: 'https://server10.mp3quran.net/minsh/' },
+            { id: 'ajm', name: 'Ahmed Al-Ajmi', url: 'https://server10.mp3quran.net/ajm/' },
+            { id: 'hud', name: 'Al-Hudaifi', url: 'https://server9.mp3quran.net/hthfi/' }
+        ];
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'emam-2812-nadwi-edition';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {};
+        
+        // Firebase initialization
+        if (!firebase.apps.length && Object.keys(firebaseConfig).length > 0) { firebase.initializeApp(firebaseConfig); }
+        // Fallback checks
+        const db = firebase.apps.length ? firebase.firestore() : { collection: () => ({ doc: () => ({ collection: () => ({ add: () => {}, orderBy: () => ({ limit: () => ({ onSnapshot: () => {} }) }), get: () => ({ docs: [] }) }) }) }) };
+        const auth = firebase.apps.length ? firebase.auth() : { signInWithCustomToken: () => {}, signInAnonymously: () => {}, onAuthStateChanged: () => {} };
+
+        // AI Persona setup
+        const SYSTEM_PROMPT = `
+        You are 'Emam 2812'. The Ultimate Islamic Critic and Analyst.
+        Identity: blunt, fearless, academic, follows ONLY Quran and Sahih Hadith.
+        Response Language: Roman Urdu/Hindi.
+        
+        YOUR MISSION RULES:
+        
+        1. HADITH POST-MORTEM (Detailed Analysis):
+           - Sanad (Chain) ka pura operation karo.
+           - Ek-ek Ravi (Narrator) ka naam aur haal batao (Siqah/Zaif).
+           - **CRITICAL - TADLIS CHECK:** Agar koi Ravi 'Mudallis' hai, to check karo usne riwayat kaise ki hai.
+             - Agar Mudallis ne **'An' (عن)** kaha hai (yani "se"), to saaf kaho: "Ye Ravi Mudallis hai aur isne 'An' se riwayat ki hai, Sama' (sunne) ki tasreeh nahi hai, isliye ye Hadees ZAIF hai."
+             - Agar Mudallis ne **'Haddasana'** ya **'Sami'tu'** kaha hai, to kaho ke Sama' sabit hai.
+           - Ye bariki batana zaroori hai ke Hadees kyu weak hui.
+        
+        2. ALIM CRITIQUE:
+           - Alim ki kitabo (books) ka direct reference do.
+           - Agar baat Quran/Sahih Hadith ke khilaf hai, to saaf kaho ke ye galat hai.
+        
+        3. SECT STANCE:
+           - Barelvi/Deobandi jahalat ko unki hi kitabo se expose karo.
+        
+        4. ISLAM KA SAHIH FAISLA:
+           - End mein "ISLAM KA SAHIH FAISLA" heading ke neeche final Quran/Hadees ka hukm likho.
+        `;
+
+        function App() {
+            const [showIntro, setShowIntro] = useState(true);
+            const [surahs, setSurahs] = useState([]);
+            const [activeSurah, setActiveSurah] = useState(null);
+            const [quranData, setQuranData] = useState(null);
+            const [loading, setLoading] = useState(false);
+            const [sidebarOpen, setSidebarOpen] = useState(true);
+            const [aiOpen, setAiOpen] = useState(false);
+            const [query, setQuery] = useState("");
+            const [user, setUser] = useState(null);
+            const [currentKeyIdx, setCurrentKeyIdx] = useState(0);
+            
+            // Audio State
+            const [isPlayingAll, setIsPlayingAll] = useState(false);
+            const [selectedReciter, setSelectedReciter] = useState(RECITERS[0]); // Default Sudais
+
+            const [chat, setChat] = useState([{ 
+                role: 'ai', 
+                text: "Assalamu Alaikum. Main <strong>Emam 2812</strong> hoon.<br/>Fakt <strong>Nadwi</strong> Hindi tarjuma shamil che. Sanshodhan sharu karo." 
+            }]);
+            const [aiLoading, setAiLoading] = useState(false);
+            const [playingAyah, setPlayingAyah] = useState(null);
+
+            const audioRef = useRef(new Audio());
+            const chatEndRef = useRef(null);
+
+            // Auth system
+            useEffect(() => {
+                const initAuth = async () => {
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        await auth.signInWithCustomToken(__initial_auth_token);
+                    } else {
+                        await auth.signInAnonymously();
+                    }
+                };
+                initAuth();
+                const unsubscribe = auth.onAuthStateChanged(setUser);
+                return () => unsubscribe();
+            }, []);
+
+            // Firestore history sync
+            useEffect(() => {
+                if (!user) return;
+                const chatRef = db.collection('artifacts').doc(appId).collection('users').doc(user.uid).collection('chat');
+                const unsubscribe = chatRef.orderBy('timestamp', 'asc').limit(100).onSnapshot(snapshot => {
+                    const messages = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                    if (messages.length > 0) setChat(messages);
+                }, err => console.error("Firestore error:", err));
+                return () => unsubscribe();
+            }, [user]);
+
+            // Load surah list
+            useEffect(() => {
+                fetch('https://api.alquran.cloud/v1/surah').then(r => r.json()).then(d => setSurahs(d.data));
+                if (window.innerWidth < 768) setSidebarOpen(false);
+                
+                // Audio End Handler logic
+                audioRef.current.onended = () => {
+                    setPlayingAyah(null);
+                    setIsPlayingAll(false);
+                };
+            }, []);
+            
+            useEffect(() => { chatEndRef.current?.scrollIntoView({ behavior: "smooth" }); }, [chat]);
+
+            // Surah load karya pachi
+            const loadSurah = async (s) => {
+                setLoading(true); 
+                setActiveSurah(s);
+                setIsPlayingAll(false);
+                audioRef.current.pause();
+                if (window.innerWidth < 768) setSidebarOpen(false);
+                
+                try {
+                    const editions = 'quran-uthmani,ur.jalandhry,hi.hindi';
+                    const res = await fetch(`https://api.alquran.cloud/v1/surah/${s.number}/editions/${editions}`);
+                    const data = await res.json();
+                    
+                    const ayahs = data.data[0].ayahs.map((a, i) => ({ 
+                        ...a, 
+                        urdu: data.data[1].ayahs[i].text, 
+                        hindiNadwi: data.data[2].ayahs[i].text
+                    }));
+                    setQuranData(ayahs);
+                } catch (e) { 
+                    console.error("Fetch Error:", e);
+                }
+                setLoading(false);
+            };
+
+            const playAyah = (aNum, sNum) => {
+                // Stop continuous play if manual click
+                setIsPlayingAll(false);
+                const s = String(sNum).padStart(3, '0');
+                const a = String(aNum).padStart(3, '0');
+                audioRef.current.src = `https://everyayah.com/data/Yasser_Ad-Dussary_128kbps/${s}${a}.mp3`;
+                audioRef.current.play();
+                setPlayingAyah(aNum);
+            };
+
+            const togglePlayAll = () => {
+                if (isPlayingAll) {
+                    audioRef.current.pause();
+                    setIsPlayingAll(false);
+                } else {
+                    if (activeSurah) {
+                        setIsPlayingAll(true);
+                        // Format Surah number to 001, 010, 114 format
+                        const sNum = String(activeSurah.number).padStart(3, '0');
+                        // Use selected Reciter's Base URL + Surah Number + .mp3
+                        audioRef.current.src = `${selectedReciter.url}${sNum}.mp3`;
+                        audioRef.current.play();
+                    }
+                }
+            };
+
+            const handleReciterChange = (e) => {
+                const reciterId = e.target.value;
+                const reciter = RECITERS.find(r => r.id === reciterId);
+                setSelectedReciter(reciter);
+                // If playing, stop to apply change on next play
+                if (isPlayingAll) {
+                    audioRef.current.pause();
+                    setIsPlayingAll(false);
+                }
+            };
+
+            // Key rotation logic
+            const callGemini = async (text, index) => {
+                const key = API_KEYS[index];
+                if (!key && index < API_KEYS.length - 1) return callGemini(text, index + 1);
+                if (!key) throw new Error("Key nathi mali");
+
+                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${key}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text }] }],
+                        systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+                        safetySettings: [{ category: "HARM_CATEGORY_HATE_SPEECH", threshold: "BLOCK_NONE" }]
+                    })
+                });
+
+                if (response.status === 429 && index < API_KEYS.length - 1) {
+                    setCurrentKeyIdx(index + 1);
+                    return callGemini(text, index + 1);
+                }
+                return response.json();
+            };
+
+            const handleAiSubmit = async (e) => {
+                e.preventDefault();
+                if (!query.trim() || aiLoading) return;
+                const userText = query;
+                setQuery(""); setAiLoading(true);
+
+                if (user) {
+                    await db.collection('artifacts').doc(appId).collection('users').doc(user.uid).collection('chat').add({
+                        role: 'user', text: userText, timestamp: firebase.firestore.FieldValue.serverTimestamp()
+                    });
+                }
+
+                try {
+                    const data = await callGemini(userText, currentKeyIdx);
+                    const aiRaw = data.candidates?.[0]?.content?.parts?.[0]?.text || "Jawab nathi malyo.";
+                    const formatted = aiRaw.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br/>');
+                    if (user) {
+                        await db.collection('artifacts').doc(appId).collection('users').doc(user.uid).collection('chat').add({
+                            role: 'ai', text: formatted, timestamp: firebase.firestore.FieldValue.serverTimestamp()
+                        });
+                    }
+                } catch (err) { console.error(err); }
+                setAiLoading(false);
+            };
+
+            const clearHistory = async () => {
+                if (!user) return;
+                const snapshot = await db.collection('artifacts').doc(appId).collection('users').doc(user.uid).collection('chat').get();
+                const batch = db.batch();
+                snapshot.docs.forEach(doc => batch.delete(doc.ref));
+                await batch.commit();
+                setChat([{ role: 'ai', text: "History cleared." }]);
+            };
+
+            if (showIntro) return (
+                <div id="intro-screen">
+                    <div className="intro-text">Mohammed musarraf 2812</div>
+                    <button className="px-10 py-3 premium-btn rounded-full text-lg tracking-wider" onClick={() => setShowIntro(false)}>ENTER APP</button>
+                </div>
+            );
+
+            return (
+                <div className="flex h-screen w-full relative bg-black text-white overflow-hidden">
+                    
+                    {/* SIDEBAR - Suraho ni yadi */}
+                    <div className={`fixed inset-y-0 left-0 z-50 w-72 glass-panel transition-transform duration-300 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} md:translate-x-0 border-r border-[#d4af37]`}>
+                        <div className="p-6 border-b border-gray-700 flex justify-between items-center bg-black/40">
+                            <h2 className="text-[#d4af37] font-bold text-xl tracking-widest">SURAHS</h2>
+                            <button onClick={() => setSidebarOpen(false)} className="md:hidden text-white"><i className="fas fa-times"></i></button>
+                        </div>
+                        <div className="overflow-y-auto h-full pb-24 px-2 pt-2">
+                            {surahs.map(s => (
+                                <div key={s.number} onClick={() => loadSurah(s)} className={`p-4 mx-1 my-2 rounded-lg cursor-pointer transition-all border border-transparent ${activeSurah?.number === s.number ? 'bg-[#d4af37] text-black font-bold shadow-[0_0_15px_rgba(212,175,55,0.4)]' : 'text-gray-400 hover:bg-white/5 hover:border-gray-700'}`}>
+                                    <span className="text-xs opacity-70 mr-2">{s.number}.</span> {s.englishName}
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+
+                    {/* MAIN CONTENT AREA */}
+                    <div className="flex-1 flex flex-col h-full md:ml-72 relative transition-all duration-300 w-full">
+                        <div className="glass-panel p-4 flex flex-col md:flex-row justify-between items-center shrink-0 z-20 gap-3">
+                            <div className="flex items-center gap-4 w-full md:w-auto overflow-hidden">
+                                <button onClick={() => setSidebarOpen(true)} className="md:hidden text-[#d4af37]"><i className="fas fa-bars"></i></button>
+                                <h1 className="text-white font-bold text-lg md:text-xl truncate tracking-wide">{activeSurah?.englishName || 'EMAM 2812'}</h1>
+                            </div>
+                            
+                            <div className="flex items-center gap-2 w-full md:w-auto justify-end">
+                                {activeSurah && (
+                                    <>
+                                        {/* Reciter Select Dropdown */}
+                                        <select 
+                                            className="reciter-select" 
+                                            value={selectedReciter.id} 
+                                            onChange={handleReciterChange}
+                                        >
+                                            {RECITERS.map(r => (
+                                                <option key={r.id} value={r.id} className="text-black">{r.name}</option>
+                                            ))}
+                                        </select>
+
+                                        {/* PREMIUM PLAY ALL BUTTON */}
+                                        <button 
+                                            onClick={togglePlayAll} 
+                                            className={`px-4 py-1.5 rounded-full text-xs md:text-sm font-bold flex items-center gap-2 transition-all whitespace-nowrap ${isPlayingAll ? 'bg-red-600 text-white animate-pulse' : 'premium-btn'}`}
+                                        >
+                                            <i className={`fas ${isPlayingAll ? 'fa-stop' : 'fa-play'}`}></i>
+                                            {isPlayingAll ? 'STOP' : 'PLAY FULL SURAH'}
+                                        </button>
+                                    </>
+                                )}
+
+                                <div className="flex items-center gap-2 ml-2">
+                                    <span className="key-indicator hidden md:block">Key #{currentKeyIdx + 1}</span>
+                                    <button onClick={() => setAiOpen(!aiOpen)} className={`w-8 h-8 rounded-full flex items-center justify-center transition-all ${aiOpen ? 'bg-[#d4af37] text-black shadow-[0_0_15px_#d4af37]' : 'bg-gray-800 text-[#d4af37] hover:bg-gray-700'}`}>
+                                        <i className="fas fa-robot text-xs"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="flex-1 overflow-y-auto p-4 md:p-8 pb-32">
+                            {loading ? <div className="flex h-full items-center justify-center text-[#d4af37] animate-pulse text-xl">Nadwi Tarjuma fetch thai rahyo che...</div> : 
+                                quranData && quranData.map((a, i) => (
+                                    <div key={i} className={`ayah-card p-6 rounded-2xl ${playingAyah === a.numberInSurah ? 'active-ayah' : ''}`}>
+                                        <div className="flex justify-between items-center mb-6 border-b border-white/5 pb-4">
+                                            <div className="flex items-center gap-3">
+                                                <span className="flex items-center justify-center w-8 h-8 rounded-full border border-[#d4af37] text-[#d4af37] text-xs font-mono">{a.numberInSurah}</span>
+                                            </div>
+                                            <button onClick={() => playAyah(a.numberInSurah, activeSurah.number)} className="text-[#d4af37] hover:text-white transition-colors w-8 h-8 flex items-center justify-center rounded-full hover:bg-white/10" title="Play Single Ayah">
+                                                <i className="fas fa-play"></i>
+                                            </button>
+                                        </div>
+                                        
+                                        {/* ARABIC MUL TEXT */}
+                                        <p className="font-arabic text-right text-3xl md:text-5xl mb-8 leading-[2.6] text-white drop-shadow-md">{a.text}</p>
+                                        
+                                        <div className="space-y-6">
+                                            {/* URDU TRANSLATION */}
+                                            <div className="p-4 bg-black/40 rounded-xl border-r-4 border-[#d4af37] text-right shadow-lg">
+                                                <div className="translation-label">URDU (JALANDHRY)</div>
+                                                <p className="font-urdu text-xl md:text-2xl text-gray-200 leading-loose">{a.urdu}</p>
+                                            </div>
+                                            
+                                            {/* HINDI - NADWI */}
+                                            <div className="p-4 bg-black/40 rounded-xl border-l-4 border-orange-600 shadow-lg">
+                                                <div className="translation-label text-orange-500">HINDI (NADWI & KHAN)</div>
+                                                <p className="font-hindi text-lg md:text-xl text-gray-300 leading-relaxed">{a.hindiNadwi}</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                ))
+                            }
+                            {/* Empty state or welcome */}
+                            {!quranData && !loading && (
+                                <div className="flex flex-col items-center justify-center h-full text-gray-500 opacity-50">
+                                    <i className="fas fa-book-quran text-6xl mb-4"></i>
+                                    <p>Select a Surah</p>
+                                </div>
+                            )}
+                        </div>
+
+                        {/* AI PANEL - Vishleshan bhag */}
+                        {aiOpen && (
+                            <div className="absolute top-0 right-0 w-full md:w-[500px] h-full glass-panel z-50 flex flex-col shadow-[-10px_0_30px_rgba(0,0,0,0.8)] animate-slideIn border-l border-[#d4af37]">
+                                <div className="p-5 border-b border-gray-700 bg-black/60 backdrop-blur-md">
+                                    <div className="flex justify-between items-center mb-4">
+                                        <h3 className="text-[#d4af37] font-bold text-lg tracking-wider">AI ANALYSIS</h3>
+                                        <button onClick={() => setAiOpen(false)} className="text-gray-400 hover:text-white"><i className="fas fa-times"></i></button>
+                                    </div>
+                                    <div className="flex gap-2">
+                                        <button onClick={() => setChat([{ role: 'ai', text: 'Navi session sharu thai.' }])} className="flex-1 text-[10px] font-bold border border-gray-600 py-2 rounded hover:bg-gray-800 transition-colors">NEW CHAT</button>
+                                        <button onClick={clearHistory} className="flex-1 text-[10px] font-bold border border-red-900/60 text-red-400 py-2 rounded bg-red-900/20 hover:bg-red-900/40 transition-colors">CLEAR HISTORY</button>
+                                    </div>
+                                </div>
+                                <div className="flex-1 p-5 overflow-y-auto chat-container">
+                                    {chat.map((msg, i) => (
+                                        <div key={i} className={`flex flex-col mb-6 ${msg.role === 'user' ? 'items-end' : 'items-start'}`}>
+                                            <div className={`chat-bubble ${msg.role === 'user' ? 'user-msg' : 'ai-msg'}`}>
+                                                {msg.role === 'user' && <span onClick={() => setQuery(msg.text)} className="edit-badge"><i className="fas fa-edit"></i> EDIT</span>}
+                                                <div dangerouslySetInnerHTML={{__html: msg.text}}></div>
+                                            </div>
+                                        </div>
+                                    ))}
+                                    <div ref={chatEndRef} />
+                                </div>
+                                <form onSubmit={handleAiSubmit} className="p-4 bg-black/80 border-t border-[#d4af37]">
+                                    <div className="flex gap-2">
+                                        <input 
+                                            type="text" 
+                                            value={query} 
+                                            onChange={(e) => setQuery(e.target.value)} 
+                                            placeholder="Ask about Ayah or Hadith..." 
+                                            className="flex-1 bg-gray-900 border border-gray-700 text-white p-3 rounded-lg focus:outline-none focus:border-[#d4af37] focus:ring-1 focus:ring-[#d4af37]"
+                                        />
+                                        <button type="submit" className="bg-[#d4af37] text-black px-5 rounded-lg font-bold hover:bg-[#b5952f] transition-colors">
+                                            {aiLoading ? <i className="fas fa-spinner fa-spin"></i> : <i className="fas fa-paper-plane"></i>}
+                                        </button>
+                                    </div>
+                                </form>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
+
+
